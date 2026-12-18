@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -56,6 +58,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,6 +76,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -83,6 +87,7 @@ import com.example.ui.DiagnoseDraft
 import com.example.ui.DiagnoseUiState
 import com.example.ui.components.ConnectivityStatusPill
 import com.example.ui.components.DiagnosisResultCard
+import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.SpeciesSelectorRow
 import com.example.ui.components.pressScaleEffect
 import java.io.File
@@ -106,7 +111,8 @@ fun DiagnoseScreen(
     onCopySummary: (String) -> Unit,
     onClearForm: () -> Unit,
     onResetResult: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomClearance: Dp = 96.dp
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -127,9 +133,14 @@ fun DiagnoseScreen(
     ) { granted ->
         if (granted) {
             cameraPermissionDeniedMessage = null
-            val uri = createTempCaptureUri(context)
-            pendingCameraUri = uri
-            takePictureLauncher.launch(uri)
+            runCatching {
+                val uri = createTempCaptureUri(context)
+                pendingCameraUri = uri
+                takePictureLauncher.launch(uri)
+            }.onFailure {
+                cameraPermissionDeniedMessage =
+                    "Camera is unavailable on this device. You can still pick a photo from Gallery or run symptom triage."
+            }
         } else {
             cameraPermissionDeniedMessage =
                 "Camera access was denied. You can still attach a photo using Gallery or enter symptoms below."
@@ -161,7 +172,12 @@ fun DiagnoseScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 880.dp),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 18.dp,
+                end = 18.dp,
+                top = 14.dp,
+                bottom = bottomClearance
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -225,17 +241,27 @@ fun DiagnoseScreen(
                             Manifest.permission.CAMERA
                         ) == PackageManager.PERMISSION_GRANTED
                         if (hasCameraPerm) {
-                            val uri = createTempCaptureUri(context)
-                            pendingCameraUri = uri
-                            takePictureLauncher.launch(uri)
+                            runCatching {
+                                val uri = createTempCaptureUri(context)
+                                pendingCameraUri = uri
+                                takePictureLauncher.launch(uri)
+                            }.onFailure {
+                                cameraPermissionDeniedMessage =
+                                    "Camera is unavailable on this device. Try picking a photo from Gallery instead."
+                            }
                         } else {
                             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                         }
                     },
                     onPickFromGallery = {
-                        photoPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
+                        runCatching {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }.onFailure {
+                            cameraPermissionDeniedMessage =
+                                "Photo picker is unavailable on this device."
+                        }
                     },
                     onRemovePhoto = { onPhotoSelected(null) }
                 )
@@ -296,6 +322,11 @@ fun DiagnoseScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     StepHeader(stepNumber = "3", title = "Field Details")
+                    val glassFieldColors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.85f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f)
+                    )
+                    val fieldShape = RoundedCornerShape(18.dp)
                     if (isFieldRowCapable) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -306,6 +337,8 @@ fun DiagnoseScreen(
                                 onValueChange = onUpdateAnimalLabel,
                                 label = { Text("Animal ID / Name") },
                                 placeholder = { Text("e.g. Heifer #14") },
+                                shape = fieldShape,
+                                colors = glassFieldColors,
                                 singleLine = true,
                                 modifier = Modifier
                                     .weight(1f)
@@ -316,6 +349,8 @@ fun DiagnoseScreen(
                                 onValueChange = onUpdateProvince,
                                 label = { Text("District / Province") },
                                 placeholder = { Text("e.g. Masvingo") },
+                                shape = fieldShape,
+                                colors = glassFieldColors,
                                 singleLine = true,
                                 modifier = Modifier
                                     .weight(1f)
@@ -328,6 +363,8 @@ fun DiagnoseScreen(
                             onValueChange = onUpdateAnimalLabel,
                             label = { Text("Animal ID / Name") },
                             placeholder = { Text("e.g. Heifer #14") },
+                            shape = fieldShape,
+                            colors = glassFieldColors,
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -338,6 +375,8 @@ fun DiagnoseScreen(
                             onValueChange = onUpdateProvince,
                             label = { Text("District / Province") },
                             placeholder = { Text("e.g. Masvingo") },
+                            shape = fieldShape,
+                            colors = glassFieldColors,
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -349,6 +388,8 @@ fun DiagnoseScreen(
                         onValueChange = onUpdateNotes,
                         label = { Text("Additional signs, duration, or herd count") },
                         placeholder = { Text("e.g. Started 2 days ago, 3 cows affected, brown ticks in ears") },
+                        shape = fieldShape,
+                        colors = glassFieldColors,
                         minLines = 3,
                         maxLines = 5,
                         modifier = Modifier
@@ -368,6 +409,7 @@ fun DiagnoseScreen(
                         },
                         enabled = isOnline && uiState !is DiagnoseUiState.Loading,
                         interactionSource = aiInteraction,
+                        shape = CircleShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
@@ -395,6 +437,7 @@ fun DiagnoseScreen(
                             onRunOfflineDiagnosis()
                         },
                         enabled = uiState !is DiagnoseUiState.Loading,
+                        shape = CircleShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -427,12 +470,9 @@ fun DiagnoseScreen(
                     when (state) {
                         is DiagnoseUiState.Idle -> Box(Modifier.fillMaxWidth())
                         is DiagnoseUiState.Loading -> {
-                            Card(
-                                shape = MaterialTheme.shapes.large,
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                                ),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            LiquidGlassCard(
+                                shape = RoundedCornerShape(24.dp),
+                                elevation = 8.dp
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -567,21 +607,18 @@ private fun PhotoCaptureCard(
     onPickFromGallery: () -> Unit,
     onRemovePhoto: () -> Unit
 ) {
-    Card(
+    LiquidGlassCard(
         modifier = Modifier.animateContentSize(
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioLowBouncy,
                 stiffness = Spring.StiffnessMediumLow
             )
         ),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(24.dp),
+        elevation = 6.dp
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

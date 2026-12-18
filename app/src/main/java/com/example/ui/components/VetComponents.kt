@@ -13,9 +13,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,11 +27,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdded
@@ -47,10 +51,6 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -121,20 +121,15 @@ fun ConnectivityStatusPill(
     isOnline: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val bgColor by animateColorAsState(
-        targetValue = if (isOnline) SafeEmeraldContainer else UrgentAmberContainer,
+    val accentColor by animateColorAsState(
+        targetValue = if (isOnline) SafeEmerald else UrgentAmber,
         animationSpec = tween(300),
-        label = "status_bg"
+        label = "status_accent"
     )
     val fgColor by animateColorAsState(
         targetValue = if (isOnline) SafeOnEmeraldContainer else UrgentOnAmberContainer,
         animationSpec = tween(300),
         label = "status_fg"
-    )
-    val dotColor by animateColorAsState(
-        targetValue = if (isOnline) SafeEmerald else UrgentAmber,
-        animationSpec = tween(300),
-        label = "status_dot"
     )
 
     val pulseTransition = rememberInfiniteTransition(label = "status_pulse")
@@ -155,38 +150,40 @@ fun ConnectivityStatusPill(
         stringResource(R.string.offline_status_active)
     }
 
-    Surface(
+    LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("connectivity_status_pill"),
-        shape = MaterialTheme.shapes.medium,
-        color = bgColor,
-        contentColor = fgColor,
-        border = BorderStroke(1.dp, dotColor.copy(alpha = 0.25f))
+        shape = CircleShape,
+        tintColor = accentColor,
+        rimAccentColor = accentColor,
+        elevation = 4.dp
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(10.dp)
+                    .size(9.dp)
                     .graphicsLayer {
                         scaleX = pulseScale
                         scaleY = pulseScale
                     }
                     .clip(CircleShape)
-                    .background(dotColor)
+                    .background(accentColor)
             )
             Icon(
                 imageVector = icon,
                 contentDescription = null,
+                tint = accentColor,
                 modifier = Modifier.size(18.dp)
             )
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
+                color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.onSurface else fgColor,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -200,6 +197,7 @@ fun SpeciesSelectorRow(
     modifier: Modifier = Modifier
 ) {
     val haptics = LocalHapticFeedback.current
+    val darkTheme = isSystemInDarkTheme()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -208,34 +206,61 @@ fun SpeciesSelectorRow(
     ) {
         AnimalSpecies.entries.forEach { species ->
             val isSelected = species == selected
-            FilterChip(
-                selected = isSelected,
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onSelect(species)
+            val bgColor by animateColorAsState(
+                targetValue = when {
+                    isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
+                    darkTheme -> Color(0xFF1A2822).copy(alpha = 0.68f)
+                    else -> Color.White.copy(alpha = 0.72f)
                 },
+                animationSpec = tween(200),
+                label = "species_pill_bg"
+            )
+            val contentColor by animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = tween(180),
+                label = "species_pill_fg"
+            )
+            val borderColor = when {
+                isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                darkTheme -> Color.White.copy(alpha = 0.16f)
+                else -> Color.White.copy(alpha = 0.92f)
+            }
+
+            Surface(
+                color = bgColor,
+                contentColor = contentColor,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, borderColor),
                 modifier = Modifier
-                    .height(48.dp)
-                    .testTag("species_chip_${species.name.lowercase()}"),
-                label = {
-                    Text(
-                        text = species.label,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                },
-                leadingIcon = {
+                    .heightIn(min = 48.dp)
+                    .clip(CircleShape)
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelect(species)
+                    }
+                    .testTag("species_chip_${species.name.lowercase()}")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
                     Icon(
                         painter = painterResource(id = speciesIconRes(species)),
                         contentDescription = null,
                         modifier = Modifier.size(19.dp)
                     )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            )
+                    Text(
+                        text = species.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
         }
     }
 }
@@ -245,7 +270,8 @@ fun SpeciesSelectorRow(
 fun UrgencyAndNotifiableRow(
     urgency: UrgencyLevel,
     isNotifiable: Boolean,
-    isFromAi: Boolean? = null
+    isFromAi: Boolean? = null,
+    isZoonotic: Boolean = false
 ) {
     val (bg, fg) = when (urgency) {
         UrgencyLevel.EMERGENCY -> AlertCrimsonContainer to AlertOnCrimsonContainer
@@ -306,6 +332,31 @@ fun UrgencyAndNotifiableRow(
             }
         }
 
+        if (isZoonotic) {
+            Surface(
+                color = AlertCrimsonContainer,
+                contentColor = AlertOnCrimsonContainer,
+                shape = MaterialTheme.shapes.small
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Warning,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "ZOONOTIC",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
         if (isFromAi != null) {
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -354,8 +405,13 @@ fun DiagnosisResultCard(
         UrgencyLevel.URGENT -> UrgentOnAmberContainer
         UrgencyLevel.ROUTINE -> SafeOnEmeraldContainer
     }
+    val urgencyRim = when (result.urgency) {
+        UrgencyLevel.EMERGENCY -> AlertCrimson
+        UrgencyLevel.URGENT -> UrgentAmber
+        UrgencyLevel.ROUTINE -> SafeEmerald
+    }
 
-    Card(
+    LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(
@@ -365,20 +421,17 @@ fun DiagnosisResultCard(
                 )
             )
             .testTag("diagnosis_result_card"),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (result.isNotifiableZimbabwe) AlertCrimson.copy(alpha = 0.55f)
-            else MaterialTheme.colorScheme.outlineVariant
-        )
+        shape = RoundedCornerShape(28.dp),
+        tintColor = if (result.isNotifiableZimbabwe) AlertCrimson else null,
+        rimAccentColor = if (result.isNotifiableZimbabwe) AlertCrimson else urgencyRim,
+        strong = true,
+        elevation = 10.dp
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Surface(
                 color = headerAccent.copy(alpha = 0.55f),
-                contentColor = headerContent
+                contentColor = headerContent,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             ) {
                 Column(
                     modifier = Modifier

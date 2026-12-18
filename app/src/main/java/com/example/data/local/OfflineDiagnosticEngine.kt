@@ -24,7 +24,11 @@ object OfflineDiagnosticEngine {
         "african_swine_fever" to listOf("purple", "blotch", "ear", "belly", "swill", "pig", "bloody", "huddle"),
         "canine_parvovirus" to listOf("bloody", "vomit", "puppy", "smell", "foul", "dehydrat", "parvo"),
         "canine_biliary_ehrlichia" to listOf("tick", "pale gum", "yellow gum", "biliary", "ehrlichia", "orange urine", "nosebleed", "letharg"),
-        "rabies" to listOf("aggress", "bite", "drool", "jaw", "paralys", "chimbwambwa", "rabies", "bellow", "swallow")
+        "rabies" to listOf("aggress", "bite", "drool", "jaw", "paralys", "chimbwambwa", "rabies", "bellow", "swallow"),
+        "haemonchosis_wireworm" to listOf("bottle jaw", "pale gum", "wireworm", "haemonchus", "famacha", "eyelid", "anemia", "worm"),
+        "sarcoptic_mange" to listOf("mange", "hair loss", "itch", "crust", "ear mite", "scratch", "scaly", "kukwenya"),
+        "feline_upper_respiratory" to listOf("sneez", "cat flu", "eye discharge", "nose discharge", "mouth ulcer", "squint", "crusted eye"),
+        "feline_panleukopenia" to listOf("kitten", "vomit", "diarrhea", "panleukopenia", "feline", "dehydrat")
     )
 
     fun diagnoseOffline(

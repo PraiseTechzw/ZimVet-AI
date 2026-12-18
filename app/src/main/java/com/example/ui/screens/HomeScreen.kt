@@ -3,9 +3,11 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CameraAlt
@@ -34,7 +37,6 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.Vaccines
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -49,8 +51,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -59,18 +63,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.CaseLogEntity
 import com.example.data.model.AnimalSpecies
 import com.example.data.model.UrgencyLevel
 import com.example.ui.components.ConnectivityStatusPill
+import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.UrgencyAndNotifiableRow
 import com.example.ui.components.pressScaleEffect
 import com.example.ui.components.speciesIconRes
 import com.example.ui.theme.AlertCrimson
-import com.example.ui.theme.AlertCrimsonContainer
-import com.example.ui.theme.AlertOnCrimsonContainer
 import com.example.ui.theme.ForestPrimary
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -85,7 +89,8 @@ fun HomeScreen(
     onOpenGuide: () -> Unit,
     onOpenCare: () -> Unit,
     onOpenCases: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomClearance: Dp = 96.dp
 ) {
     val haptics = LocalHapticFeedback.current
 
@@ -100,7 +105,12 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 960.dp),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 18.dp,
+                end = 18.dp,
+                top = 14.dp,
+                bottom = bottomClearance
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -124,7 +134,8 @@ fun HomeScreen(
                     savedCount = recentCases.size,
                     isOnline = isOnline,
                     onOpenGuide = onOpenGuide,
-                    onOpenCases = onOpenCases
+                    onOpenCases = onOpenCases,
+                    onOpenDiagnose = { onStartDiagnosis(null) }
                 )
             }
 
@@ -187,24 +198,42 @@ fun HomeScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val darkTheme = isSystemInDarkTheme()
                         listOf(AnimalSpecies.SHEEP, AnimalSpecies.PIG, AnimalSpecies.CAT).forEach { sp ->
-                            AssistChip(
-                                onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onStartDiagnosis(sp)
-                                },
+                            Surface(
+                                shape = CircleShape,
+                                color = if (darkTheme) Color(0xFF1A2822).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.76f),
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    Color.White.copy(alpha = if (darkTheme) 0.18f else 0.92f)
+                                ),
                                 modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("quick_chip_${sp.name.lowercase()}"),
-                                label = { Text("${sp.label} Triage") },
-                                leadingIcon = {
+                                    .heightIn(min = 48.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onStartDiagnosis(sp)
+                                    }
+                                    .testTag("quick_chip_${sp.name.lowercase()}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
                                     Icon(
                                         painter = painterResource(id = speciesIconRes(sp)),
                                         contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(19.dp)
                                     )
+                                    Text(
+                                        text = "${sp.label} Triage",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
                                 }
-                            )
+                            }
                         }
                     }
                 }
@@ -268,31 +297,34 @@ fun HomeScreen(
             }
 
             item {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = AlertCrimsonContainer,
-                    contentColor = AlertOnCrimsonContainer,
-                    border = BorderStroke(1.dp, AlertCrimson.copy(alpha = 0.35f))
+                LiquidGlassCard(
+                    shape = RoundedCornerShape(22.dp),
+                    tintColor = AlertCrimson,
+                    rimAccentColor = AlertCrimson,
+                    elevation = 6.dp
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ReportProblem,
                             contentDescription = "Zimbabwe DVS emergency alert",
+                            tint = AlertCrimson,
                             modifier = Modifier.size(22.dp)
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = "Zimbabwe DVS Biosecurity Alert",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                color = AlertCrimson
                             )
                             Text(
                                 text = stringResource(R.string.dvs_emergency_banner),
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -312,6 +344,7 @@ fun HomeScreen(
                     if (recentCases.isNotEmpty()) {
                         OutlinedButton(
                             onClick = onOpenCases,
+                            shape = CircleShape,
                             modifier = Modifier
                                 .height(48.dp)
                                 .testTag("home_view_all_cases_button")
@@ -324,17 +357,14 @@ fun HomeScreen(
 
             if (recentCases.isEmpty()) {
                 item {
-                    Card(
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    LiquidGlassCard(
+                        shape = RoundedCornerShape(24.dp),
+                        elevation = 6.dp
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(18.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -371,8 +401,6 @@ fun HomeScreen(
                     RecentCaseRow(caseLog = item, onClick = onOpenCases)
                 }
             }
-
-            item { Spacer(Modifier.height(12.dp)) }
         }
     }
 }
@@ -501,7 +529,8 @@ private fun ClinicSnapshotStrip(
     savedCount: Int,
     isOnline: Boolean,
     onOpenGuide: () -> Unit,
-    onOpenCases: () -> Unit
+    onOpenCases: () -> Unit,
+    onOpenDiagnose: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -512,7 +541,7 @@ private fun ClinicSnapshotStrip(
             label = "Offline Diseases",
             modifier = Modifier
                 .weight(1f)
-                .clip(MaterialTheme.shapes.medium)
+                .clip(RoundedCornerShape(20.dp))
                 .clickable(onClick = onOpenGuide)
         )
         SnapshotStatCard(
@@ -520,13 +549,16 @@ private fun ClinicSnapshotStrip(
             label = "Saved Cases",
             modifier = Modifier
                 .weight(1f)
-                .clip(MaterialTheme.shapes.medium)
+                .clip(RoundedCornerShape(20.dp))
                 .clickable(onClick = onOpenCases)
         )
         SnapshotStatCard(
             value = if (isOnline) "AI + Local" else "Local Only",
             label = "Triage Engine",
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(onClick = onOpenDiagnose)
         )
     }
 }
@@ -537,14 +569,13 @@ private fun SnapshotStatCard(
     label: String,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    LiquidGlassCard(
         modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(20.dp),
+        elevation = 4.dp
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
@@ -570,18 +601,16 @@ private fun QuickSpeciesCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val darkTheme = isSystemInDarkTheme()
     val interaction = remember { MutableInteractionSource() }
-    Card(
+    LiquidGlassCard(
         modifier = modifier
             .pressScaleEffect(interaction)
-            .clip(MaterialTheme.shapes.medium)
+            .clip(RoundedCornerShape(24.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .testTag("quick_species_${species.name.lowercase()}"),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(24.dp),
+        elevation = 6.dp
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -592,19 +621,31 @@ private fun QuickSpeciesCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(id = speciesIconRes(species)),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(21.dp)
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f),
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                )
+                            )
                         )
-                    }
+                        .border(
+                            1.dp,
+                            Color.White.copy(alpha = if (darkTheme) 0.24f else 0.9f),
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = speciesIconRes(species)),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(21.dp)
+                    )
                 }
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
@@ -633,33 +674,51 @@ private fun QuickSpeciesCard(
 private fun FeatureTileCard(
     title: String,
     subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     containerColor: Color,
     contentColor: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Surface(
+    LiquidGlassCard(
         modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.medium,
-        color = containerColor,
-        contentColor = contentColor
+        shape = RoundedCornerShape(22.dp),
+        tintColor = containerColor,
+        rimAccentColor = containerColor,
+        elevation = 6.dp
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp)
-            )
+            Surface(
+                shape = CircleShape,
+                color = containerColor.copy(alpha = 0.85f),
+                contentColor = contentColor,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+            }
             Column {
-                Text(text = title, style = MaterialTheme.typography.titleSmall)
-                Text(text = subtitle, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -675,19 +734,16 @@ private fun RecentCaseRow(
     val dateLabel = SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault())
         .format(Date(caseLog.createdAtMillis))
 
-    Card(
+    LiquidGlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(22.dp),
+        elevation = 5.dp
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             UrgencyAndNotifiableRow(

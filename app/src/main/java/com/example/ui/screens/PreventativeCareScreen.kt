@@ -32,17 +32,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,11 +59,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.ZimbabweVetSeedData
@@ -68,6 +74,7 @@ import com.example.data.model.AnimalSpecies
 import com.example.data.model.PreventativeGuideSection
 import com.example.ui.CarePlanUiState
 import com.example.ui.components.ConnectivityStatusPill
+import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.SpeciesSelectorRow
 
 @Composable
@@ -75,7 +82,9 @@ fun PreventativeCareScreen(
     isOnline: Boolean,
     carePlanState: CarePlanUiState,
     onGeneratePlan: (AnimalSpecies, String, String, String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomClearance: Dp = 96.dp,
+    onCopyPlan: (String) -> Unit = {}
 ) {
     val haptics = LocalHapticFeedback.current
     var selectedSpecies by remember { mutableStateOf(AnimalSpecies.CATTLE) }
@@ -113,7 +122,12 @@ fun PreventativeCareScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 920.dp),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 18.dp,
+                end = 18.dp,
+                top = 14.dp,
+                bottom = bottomClearance
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
@@ -187,15 +201,13 @@ fun PreventativeCareScreen(
             }
 
             item {
-                Card(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                LiquidGlassCard(
+                    shape = RoundedCornerShape(26.dp),
+                    strong = true,
+                    elevation = 8.dp
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
@@ -256,10 +268,16 @@ fun PreventativeCareScreen(
                             }
                         }
 
+                        val careFieldColors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.56f)
+                        )
                         OutlinedTextField(
                             value = province,
                             onValueChange = { province = it },
                             label = { Text("Province or District") },
+                            shape = RoundedCornerShape(18.dp),
+                            colors = careFieldColors,
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -271,6 +289,8 @@ fun PreventativeCareScreen(
                             onValueChange = { herdNotes = it },
                             label = { Text("Herd size, ages, or pet details") },
                             placeholder = { Text("e.g. 12 Mashona cattle + 6 Boer goats, communal grazing") },
+                            shape = RoundedCornerShape(18.dp),
+                            colors = careFieldColors,
                             minLines = 2,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -283,9 +303,10 @@ fun PreventativeCareScreen(
                                 onGeneratePlan(selectedSpecies, province, selectedSeason, herdNotes)
                             },
                             enabled = isOnline && carePlanState !is CarePlanUiState.Loading,
+                            shape = CircleShape,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(50.dp)
                                 .testTag("generate_care_plan_button")
                         ) {
                             Icon(
@@ -324,13 +345,17 @@ fun PreventativeCareScreen(
                                 is CarePlanUiState.Streaming -> {
                                     FormattedPlanBox(
                                         rawText = state.text,
-                                        testTagName = "care_plan_streaming_text"
+                                        testTagName = "care_plan_streaming_text",
+                                        showCopyButton = false,
+                                        onCopy = {}
                                     )
                                 }
                                 is CarePlanUiState.Success -> {
                                     FormattedPlanBox(
                                         rawText = state.text,
-                                        testTagName = "care_plan_result_text"
+                                        testTagName = "care_plan_result_text",
+                                        showCopyButton = true,
+                                        onCopy = onCopyPlan
                                     )
                                 }
                                 is CarePlanUiState.Error -> {
@@ -351,8 +376,6 @@ fun PreventativeCareScreen(
                     }
                 }
             }
-
-            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 }
@@ -360,8 +383,12 @@ fun PreventativeCareScreen(
 @Composable
 private fun FormattedPlanBox(
     rawText: String,
-    testTagName: String
+    testTagName: String,
+    showCopyButton: Boolean,
+    onCopy: (String) -> Unit
 ) {
+    val clipboardManager = LocalClipboardManager.current
+    val haptics = LocalHapticFeedback.current
     val lines = remember(rawText) {
         rawText.lines().map { line ->
             line.replace("**", "")
@@ -373,8 +400,8 @@ private fun FormattedPlanBox(
     }
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f),
+        shape = RoundedCornerShape(18.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTagName)
@@ -403,6 +430,29 @@ private fun FormattedPlanBox(
                     }
                 }
             }
+            if (showCopyButton) {
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        clipboardManager.setText(AnnotatedString(lines.joinToString("\n")))
+                        onCopy("Seasonal care plan copied")
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("copy_care_plan_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Copy Care Plan")
+                }
+            }
         }
     }
 }
@@ -415,13 +465,10 @@ private fun CareVisualCard(
     subtitle: String,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    LiquidGlassCard(
         modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(22.dp),
+        elevation = 6.dp
     ) {
         Column {
             Image(
@@ -431,8 +478,9 @@ private fun CareVisualCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(108.dp)
+                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
             )
-            Column(modifier = Modifier.padding(10.dp)) {
+            Column(modifier = Modifier.padding(12.dp)) {
                 Text(text = title, style = MaterialTheme.typography.titleSmall)
                 Text(
                     text = subtitle,
@@ -459,17 +507,14 @@ private fun OfflineCareSectionCard(
         label = "chevron_rotation"
     )
 
-    Card(
+    LiquidGlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onToggle)
             .testTag("care_section_${section.id}"),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(22.dp),
+        elevation = 5.dp
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(

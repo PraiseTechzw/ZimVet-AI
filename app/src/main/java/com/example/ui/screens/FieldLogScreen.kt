@@ -20,15 +20,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,14 +50,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.local.CaseLogEntity
 import com.example.data.model.AnimalSpecies
 import com.example.data.model.UrgencyLevel
+import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.UrgencyAndNotifiableRow
 import com.example.ui.components.speciesIconRes
 import java.io.File
@@ -70,7 +75,9 @@ fun FieldLogScreen(
     onUpdateFollowUp: (Long, String) -> Unit,
     onDeleteCase: (Long, String?) -> Unit,
     onStartNewDiagnosis: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomClearance: Dp = 96.dp,
+    onCopyCase: (String) -> Unit = {}
 ) {
     val haptics = LocalHapticFeedback.current
     var editingCase by remember { mutableStateOf<CaseLogEntity?>(null) }
@@ -98,7 +105,12 @@ fun FieldLogScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 960.dp),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 18.dp,
+                end = 18.dp,
+                top = 14.dp,
+                bottom = bottomClearance
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -156,12 +168,9 @@ fun FieldLogScreen(
 
             if (filteredCases.isEmpty()) {
                 item {
-                    Card(
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    LiquidGlassCard(
+                        shape = RoundedCornerShape(26.dp),
+                        elevation = 6.dp
                     ) {
                         Column(
                             modifier = Modifier
@@ -187,6 +196,7 @@ fun FieldLogScreen(
                             )
                             Button(
                                 onClick = onStartNewDiagnosis,
+                                shape = CircleShape,
                                 modifier = Modifier
                                     .height(48.dp)
                                     .testTag("empty_cases_diagnose_button")
@@ -212,6 +222,9 @@ fun FieldLogScreen(
                                 editingCase = pair[0]
                                 followUpDraft = pair[0].followUpNotes
                             },
+                            onCopy = {
+                                onCopyCase("Case report copied")
+                            },
                             onDelete = { deletingCase = pair[0] }
                         )
                         if (pair.size > 1) {
@@ -221,6 +234,9 @@ fun FieldLogScreen(
                                 onEditFollowUp = {
                                     editingCase = pair[1]
                                     followUpDraft = pair[1].followUpNotes
+                                },
+                                onCopy = {
+                                    onCopyCase("Case report copied")
                                 },
                                 onDelete = { deletingCase = pair[1] }
                             )
@@ -238,12 +254,13 @@ fun FieldLogScreen(
                             editingCase = item
                             followUpDraft = item.followUpNotes
                         },
+                        onCopy = {
+                            onCopyCase("Case report copied")
+                        },
                         onDelete = { deletingCase = item }
                     )
                 }
             }
-
-            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 
@@ -332,8 +349,11 @@ private fun CaseLogCard(
     caseLog: CaseLogEntity,
     modifier: Modifier = Modifier,
     onEditFollowUp: () -> Unit,
+    onCopy: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val clipboardManager = LocalClipboardManager.current
+    val haptics = LocalHapticFeedback.current
     val urgency = runCatching { UrgencyLevel.valueOf(caseLog.urgency) }
         .getOrDefault(UrgencyLevel.URGENT)
     val speciesEnum = runCatching { AnimalSpecies.valueOf(caseLog.species) }
@@ -342,7 +362,7 @@ private fun CaseLogCard(
     val dateLabel = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault())
         .format(Date(caseLog.createdAtMillis))
 
-    Card(
+    LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(
@@ -352,11 +372,8 @@ private fun CaseLogCard(
                 )
             )
             .testTag("case_log_card_${caseLog.id}"),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(24.dp),
+        elevation = 6.dp
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -428,7 +445,7 @@ private fun CaseLogCard(
 
             if (caseLog.treatmentSummary.isNotBlank()) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.7f),
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Column(
@@ -458,22 +475,58 @@ private fun CaseLogCard(
                 )
             }
 
-            OutlinedButton(
-                onClick = onEditFollowUp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("edit_followup_${caseLog.id}")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.EditNote,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = if (caseLog.followUpNotes.isBlank()) "Add Follow-Up / Dose Note" else "Edit Follow-Up Note",
-                    modifier = Modifier.padding(start = 6.dp)
-                )
+                OutlinedButton(
+                    onClick = onEditFollowUp,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("edit_followup_${caseLog.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EditNote,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (caseLog.followUpNotes.isBlank()) "Follow-Up" else "Edit Note",
+                        modifier = Modifier.padding(start = 6.dp)
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val summary = buildString {
+                            appendLine("ZimVet AI Case: ${caseLog.animalLabel} ($speciesLabel)")
+                            appendLine("Date: $dateLabel")
+                            appendLine("Diagnosis: ${caseLog.primaryDiagnosis} (${urgency.label})")
+                            if (caseLog.symptomsEntered.isNotBlank()) appendLine("Symptoms: ${caseLog.symptomsEntered}")
+                            if (caseLog.treatmentSummary.isNotBlank()) appendLine("Treatment:\n${caseLog.treatmentSummary}")
+                            if (caseLog.followUpNotes.isNotBlank()) append("Follow-up: ${caseLog.followUpNotes}")
+                        }
+                        clipboardManager.setText(AnnotatedString(summary))
+                        onCopy()
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("copy_case_${caseLog.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = "Copy case summary",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Copy",
+                        modifier = Modifier.padding(start = 6.dp)
+                    )
+                }
             }
         }
     }
