@@ -41,5 +41,6 @@ data class CaseLogEntity(
     val preventionSummary: String,
     val localPhotoPath: String?,
     val followUpNotes: String,
+    val isPendingSync: Boolean = !isAiDiagnosis,
     val createdAtMillis: Long = System.currentTimeMillis()
 )

@@ -152,6 +152,8 @@ fun ZimVetApp(
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val diagnoseState by viewModel.diagnoseState.collectAsStateWithLifecycle()
     val carePlanState by viewModel.carePlanState.collectAsStateWithLifecycle()
+    val isSyncingPending by viewModel.isSyncingPending.collectAsStateWithLifecycle()
+    val pendingSyncCount = remember(caseLogs) { caseLogs.count { it.isPendingSync } }
 
     LaunchedEffect(viewModel) {
         viewModel.snackbarEvents.collect { message ->
@@ -226,6 +228,8 @@ fun ZimVetApp(
                                 recentCases = caseLogs,
                                 diseaseCount = diseases.size,
                                 bottomClearance = bottomDockClearance,
+                                isSyncingPending = isSyncingPending,
+                                onSyncPendingCases = viewModel::syncAllPendingCases,
                                 onStartDiagnosis = { species ->
                                     if (species != null) {
                                         viewModel.selectSpecies(species)
@@ -244,6 +248,8 @@ fun ZimVetApp(
                                 draft = draft,
                                 uiState = diagnoseState,
                                 bottomClearance = bottomDockClearance,
+                                cachedGuideCount = diseases.size,
+                                pendingSyncCount = pendingSyncCount,
                                 onSelectSpecies = viewModel::selectSpecies,
                                 onUpdateAnimalLabel = viewModel::updateAnimalLabel,
                                 onUpdateProvince = viewModel::updateProvince,
@@ -276,6 +282,8 @@ fun ZimVetApp(
                                 isOnline = isOnline,
                                 carePlanState = carePlanState,
                                 bottomClearance = bottomDockClearance,
+                                cachedGuideCount = diseases.size,
+                                pendingSyncCount = pendingSyncCount,
                                 onGeneratePlan = viewModel::generateCustomCarePlan,
                                 onCopyPlan = ::showFeedback
                             )
@@ -285,6 +293,13 @@ fun ZimVetApp(
                             FieldLogScreen(
                                 caseLogs = caseLogs,
                                 bottomClearance = bottomDockClearance,
+                                isOnline = isOnline,
+                                cachedDiseaseCount = diseases.size,
+                                isSyncingPending = isSyncingPending,
+                                onSyncAllPending = viewModel::syncAllPendingCases,
+                                onSyncCaseWithAi = viewModel::syncSinglePendingCase,
+                                onMarkCaseSynced = viewModel::markCaseSynced,
+                                onOpenGuide = { navigateToTab(ZimVetDestination.GUIDE.route) },
                                 onUpdateFollowUp = viewModel::updateCaseFollowUp,
                                 onDeleteCase = viewModel::deleteCase,
                                 onCopyCase = ::showFeedback,

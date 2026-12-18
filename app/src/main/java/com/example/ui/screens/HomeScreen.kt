@@ -71,6 +71,7 @@ import com.example.data.model.AnimalSpecies
 import com.example.data.model.UrgencyLevel
 import com.example.ui.components.ConnectivityStatusPill
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.OfflineDatabaseStatusCard
 import com.example.ui.components.UrgencyAndNotifiableRow
 import com.example.ui.components.pressScaleEffect
 import com.example.ui.components.speciesIconRes
@@ -90,9 +91,12 @@ fun HomeScreen(
     onOpenCare: () -> Unit,
     onOpenCases: () -> Unit,
     modifier: Modifier = Modifier,
-    bottomClearance: Dp = 96.dp
+    bottomClearance: Dp = 96.dp,
+    isSyncingPending: Boolean = false,
+    onSyncPendingCases: () -> Unit = {}
 ) {
     val haptics = LocalHapticFeedback.current
+    val pendingSyncCount = remember(recentCases) { recentCases.count { it.isPendingSync } }
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
@@ -114,7 +118,11 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                ConnectivityStatusPill(isOnline = isOnline)
+                ConnectivityStatusPill(
+                    isOnline = isOnline,
+                    cachedGuideCount = diseaseCount,
+                    pendingSyncCount = pendingSyncCount
+                )
             }
 
             item {
@@ -125,6 +133,18 @@ fun HomeScreen(
                         onStartDiagnosis(null)
                     },
                     onOpenGuide = onOpenGuide
+                )
+            }
+
+            item {
+                OfflineDatabaseStatusCard(
+                    cachedDiseaseCount = diseaseCount,
+                    pendingSyncCount = pendingSyncCount,
+                    isOnline = isOnline,
+                    isSyncingPending = isSyncingPending,
+                    onOpenGuide = onOpenGuide,
+                    onOpenPendingCases = onOpenCases,
+                    onSyncPendingNow = onSyncPendingCases
                 )
             }
 
@@ -749,7 +769,8 @@ private fun RecentCaseRow(
             UrgencyAndNotifiableRow(
                 urgency = urgency,
                 isNotifiable = caseLog.isNotifiable,
-                isFromAi = caseLog.isAiDiagnosis
+                isFromAi = caseLog.isAiDiagnosis,
+                isPendingSync = caseLog.isPendingSync
             )
             Text(
                 text = "${caseLog.animalLabel}: ${caseLog.primaryDiagnosis}",

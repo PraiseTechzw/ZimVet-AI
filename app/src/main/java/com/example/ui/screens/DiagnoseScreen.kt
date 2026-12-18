@@ -112,7 +112,9 @@ fun DiagnoseScreen(
     onClearForm: () -> Unit,
     onResetResult: () -> Unit,
     modifier: Modifier = Modifier,
-    bottomClearance: Dp = 96.dp
+    bottomClearance: Dp = 96.dp,
+    cachedGuideCount: Int? = null,
+    pendingSyncCount: Int? = null
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -181,7 +183,11 @@ fun DiagnoseScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                ConnectivityStatusPill(isOnline = isOnline)
+                ConnectivityStatusPill(
+                    isOnline = isOnline,
+                    cachedGuideCount = cachedGuideCount,
+                    pendingSyncCount = pendingSyncCount
+                )
             }
 
             item {

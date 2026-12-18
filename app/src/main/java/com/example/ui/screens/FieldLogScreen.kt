@@ -23,10 +23,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,6 +65,7 @@ import com.example.data.local.CaseLogEntity
 import com.example.data.model.AnimalSpecies
 import com.example.data.model.UrgencyLevel
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.OfflineDatabaseStatusCard
 import com.example.ui.components.UrgencyAndNotifiableRow
 import com.example.ui.components.speciesIconRes
 import java.io.File
@@ -77,18 +81,33 @@ fun FieldLogScreen(
     onStartNewDiagnosis: () -> Unit,
     modifier: Modifier = Modifier,
     bottomClearance: Dp = 96.dp,
-    onCopyCase: (String) -> Unit = {}
+    onCopyCase: (String) -> Unit = {},
+    isOnline: Boolean = true,
+    cachedDiseaseCount: Int = 0,
+    isSyncingPending: Boolean = false,
+    onSyncAllPending: () -> Unit = {},
+    onSyncCaseWithAi: (CaseLogEntity) -> Unit = {},
+    onMarkCaseSynced: (Long) -> Unit = {},
+    onOpenGuide: () -> Unit = {}
 ) {
     val haptics = LocalHapticFeedback.current
     var editingCase by remember { mutableStateOf<CaseLogEntity?>(null) }
     var followUpDraft by remember { mutableStateOf("") }
     var deletingCase by remember { mutableStateOf<CaseLogEntity?>(null) }
     var speciesFilter by remember { mutableStateOf<AnimalSpecies?>(null) }
+    var pendingOnlyFilter by remember { mutableStateOf(false) }
 
-    val filteredCases by remember(caseLogs, speciesFilter) {
+    val pendingCount by remember(caseLogs) {
+        derivedStateOf { caseLogs.count { it.isPendingSync } }
+    }
+
+    val filteredCases by remember(caseLogs, speciesFilter, pendingOnlyFilter) {
         derivedStateOf {
-            if (speciesFilter == null) caseLogs
-            else caseLogs.filter { it.species == speciesFilter?.name }
+            caseLogs.filter { item ->
+                val matchesSpecies = speciesFilter == null || item.species == speciesFilter?.name
+                val matchesPending = !pendingOnlyFilter || item.isPendingSync
+                matchesSpecies && matchesPending
+            }
         }
     }
 
@@ -127,6 +146,22 @@ fun FieldLogScreen(
                 }
             }
 
+            item {
+                OfflineDatabaseStatusCard(
+                    cachedDiseaseCount = cachedDiseaseCount,
+                    pendingSyncCount = pendingCount,
+                    isOnline = isOnline,
+                    isSyncingPending = isSyncingPending,
+                    onOpenGuide = onOpenGuide,
+                    onOpenPendingCases = {
+                        if (pendingCount > 0) {
+                            pendingOnlyFilter = !pendingOnlyFilter
+                        }
+                    },
+                    onSyncPendingNow = onSyncAllPending
+                )
+            }
+
             if (caseLogs.isNotEmpty()) {
                 item {
                     Row(
@@ -136,11 +171,34 @@ fun FieldLogScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilterChip(
-                            selected = speciesFilter == null,
-                            onClick = { speciesFilter = null },
+                            selected = speciesFilter == null && !pendingOnlyFilter,
+                            onClick = {
+                                speciesFilter = null
+                                pendingOnlyFilter = false
+                            },
                             modifier = Modifier.height(48.dp),
                             label = { Text("All (${caseLogs.size})") }
                         )
+                        if (pendingCount > 0) {
+                            FilterChip(
+                                selected = pendingOnlyFilter,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    pendingOnlyFilter = !pendingOnlyFilter
+                                },
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("filter_pending_sync_chip"),
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Sync,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                label = { Text("Pending Sync ($pendingCount)") }
+                            )
+                        }
                         AnimalSpecies.entries.forEach { sp ->
                             val count = caseLogs.count { it.species == sp.name }
                             if (count > 0) {
@@ -217,6 +275,8 @@ fun FieldLogScreen(
                     ) {
                         CaseLogCard(
                             caseLog = pair[0],
+                            isOnline = isOnline,
+                            isSyncingPending = isSyncingPending,
                             modifier = Modifier.weight(1f),
                             onEditFollowUp = {
                                 editingCase = pair[0]
@@ -225,11 +285,15 @@ fun FieldLogScreen(
                             onCopy = {
                                 onCopyCase("Case report copied")
                             },
-                            onDelete = { deletingCase = pair[0] }
+                            onDelete = { deletingCase = pair[0] },
+                            onSyncWithAi = { onSyncCaseWithAi(pair[0]) },
+                            onMarkSynced = { onMarkCaseSynced(pair[0].id) }
                         )
                         if (pair.size > 1) {
                             CaseLogCard(
                                 caseLog = pair[1],
+                                isOnline = isOnline,
+                                isSyncingPending = isSyncingPending,
                                 modifier = Modifier.weight(1f),
                                 onEditFollowUp = {
                                     editingCase = pair[1]
@@ -238,7 +302,9 @@ fun FieldLogScreen(
                                 onCopy = {
                                     onCopyCase("Case report copied")
                                 },
-                                onDelete = { deletingCase = pair[1] }
+                                onDelete = { deletingCase = pair[1] },
+                                onSyncWithAi = { onSyncCaseWithAi(pair[1]) },
+                                onMarkSynced = { onMarkCaseSynced(pair[1].id) }
                             )
                         } else {
                             Spacer(modifier = Modifier.weight(1f))
@@ -249,6 +315,8 @@ fun FieldLogScreen(
                 items(filteredCases, key = { it.id }) { item ->
                     CaseLogCard(
                         caseLog = item,
+                        isOnline = isOnline,
+                        isSyncingPending = isSyncingPending,
                         modifier = Modifier.animateItem(),
                         onEditFollowUp = {
                             editingCase = item
@@ -257,7 +325,9 @@ fun FieldLogScreen(
                         onCopy = {
                             onCopyCase("Case report copied")
                         },
-                        onDelete = { deletingCase = item }
+                        onDelete = { deletingCase = item },
+                        onSyncWithAi = { onSyncCaseWithAi(item) },
+                        onMarkSynced = { onMarkCaseSynced(item.id) }
                     )
                 }
             }
@@ -347,10 +417,14 @@ fun FieldLogScreen(
 @Composable
 private fun CaseLogCard(
     caseLog: CaseLogEntity,
+    isOnline: Boolean,
+    isSyncingPending: Boolean,
     modifier: Modifier = Modifier,
     onEditFollowUp: () -> Unit,
     onCopy: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onSyncWithAi: () -> Unit,
+    onMarkSynced: () -> Unit
 ) {
     val clipboardManager = LocalClipboardManager.current
     val haptics = LocalHapticFeedback.current
@@ -415,7 +489,8 @@ private fun CaseLogCard(
             UrgencyAndNotifiableRow(
                 urgency = urgency,
                 isNotifiable = caseLog.isNotifiable,
-                isFromAi = caseLog.isAiDiagnosis
+                isFromAi = caseLog.isAiDiagnosis,
+                isPendingSync = caseLog.isPendingSync
             )
 
             Text(
@@ -526,6 +601,58 @@ private fun CaseLogCard(
                         text = "Copy",
                         modifier = Modifier.padding(start = 6.dp)
                     )
+                }
+            }
+
+            if (caseLog.isPendingSync) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onSyncWithAi()
+                        },
+                        enabled = isOnline && !isSyncingPending,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("sync_case_ai_${caseLog.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = if (isOnline) "Review with Vet AI" else "Needs Signal",
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onMarkSynced()
+                        },
+                        enabled = !isSyncingPending,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("mark_synced_${caseLog.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircleOutline,
+                            contentDescription = "Mark case synced",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Mark Synced",
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
+                    }
                 }
             }
         }

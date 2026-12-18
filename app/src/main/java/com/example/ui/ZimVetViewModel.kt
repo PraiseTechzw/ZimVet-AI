@@ -92,6 +92,9 @@ class ZimVetViewModel(application: Application) : AndroidViewModel(application) 
     private val _carePlanState = MutableStateFlow<CarePlanUiState>(CarePlanUiState.Idle)
     val carePlanState: StateFlow<CarePlanUiState> = _carePlanState.asStateFlow()
 
+    private val _isSyncingPending = MutableStateFlow(false)
+    val isSyncingPending: StateFlow<Boolean> = _isSyncingPending.asStateFlow()
+
     private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val snackbarEvents: SharedFlow<String> = _snackbarEvents.asSharedFlow()
 
@@ -289,6 +292,63 @@ class ZimVetViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             repository.updateFollowUpNotes(caseId, notes)
             _snackbarEvents.emit("Follow-up note saved")
+        }
+    }
+
+    fun markCaseSynced(caseId: Long) {
+        viewModelScope.launch {
+            repository.updateSyncStatus(caseId, isPending = false)
+            _snackbarEvents.emit("Case marked as reviewed / synced")
+        }
+    }
+
+    fun syncSinglePendingCase(caseLog: CaseLogEntity) {
+        if (_isSyncingPending.value) return
+        viewModelScope.launch {
+            _isSyncingPending.value = true
+            try {
+                repository.syncPendingCaseWithAi(caseLog)
+                _snackbarEvents.emit("Pending case updated with Vet AI review")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to sync pending case ${caseLog.id}", e)
+                _snackbarEvents.emit(friendlyAiErrorMessage(e))
+            } finally {
+                _isSyncingPending.value = false
+            }
+        }
+    }
+
+    fun syncAllPendingCases() {
+        if (_isSyncingPending.value) return
+        val pending = caseLogs.value.filter { it.isPendingSync }
+        if (pending.isEmpty()) {
+            _snackbarEvents.tryEmit("All saved cases are up to date")
+            return
+        }
+        viewModelScope.launch {
+            _isSyncingPending.value = true
+            var syncedCount = 0
+            try {
+                for (item in pending) {
+                    try {
+                        repository.syncPendingCaseWithAi(item)
+                        syncedCount++
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Skipping pending case ${item.id} during batch sync", e)
+                    }
+                }
+                if (syncedCount > 0) {
+                    _snackbarEvents.emit("Reviewed $syncedCount pending offline case(s) with Vet AI")
+                } else {
+                    _snackbarEvents.emit("Could not reach Vet AI right now. Pending records remain safe offline.")
+                }
+            } finally {
+                _isSyncingPending.value = false
+            }
         }
     }
 

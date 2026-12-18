@@ -118,9 +118,62 @@ class VetRepository(
                 treatmentSummary = result.treatmentRecommendations.joinToString("\n• ", prefix = "• "),
                 preventionSummary = result.preventativeTips.joinToString("\n• ", prefix = "• "),
                 localPhotoPath = savedPhotoPath,
-                followUpNotes = ""
+                followUpNotes = "",
+                isPendingSync = !result.isFromAi
             )
             caseLogDao.insertCase(entity)
+        }
+    }
+
+    suspend fun syncPendingCaseWithAi(caseLog: CaseLogEntity): CaseLogEntity {
+        val species = runCatching { AnimalSpecies.valueOf(caseLog.species) }
+            .getOrDefault(AnimalSpecies.CATTLE)
+        val symptoms = caseLog.symptomsEntered
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+        val bitmap = withContext(Dispatchers.IO) {
+            caseLog.localPhotoPath?.takeIf { File(it).exists() }?.let { path ->
+                runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+            }
+        }
+
+        val updatedResult = try {
+            aiService.diagnoseAnimal(
+                species = species,
+                selectedSymptoms = symptoms,
+                clinicalNotes = caseLog.additionalNotes,
+                provinceOrArea = "Rural Zimbabwe",
+                photoBitmap = bitmap
+            )
+        } finally {
+            bitmap?.recycle()
+        }
+
+        val updatedEntity = caseLog.copy(
+            primaryDiagnosis = updatedResult.primaryDiagnosis,
+            confidenceLabel = updatedResult.confidenceLabel,
+            urgency = updatedResult.urgency.name,
+            isNotifiable = updatedResult.isNotifiableZimbabwe,
+            isAiDiagnosis = true,
+            clinicalReasoning = updatedResult.clinicalReasoning,
+            imageObservations = updatedResult.imageObservations,
+            treatmentSummary = updatedResult.treatmentRecommendations.joinToString("\n• ", prefix = "• "),
+            preventionSummary = updatedResult.preventativeTips.joinToString("\n• ", prefix = "• "),
+            isPendingSync = false
+        )
+
+        withContext(Dispatchers.IO) {
+            caseLogDao.updateCase(updatedEntity)
+        }
+        return updatedEntity
+    }
+
+    suspend fun updateSyncStatus(caseId: Long, isPending: Boolean) {
+        withContext(Dispatchers.IO) {
+            caseLogDao.updateSyncStatus(caseId, isPending)
         }
     }
 

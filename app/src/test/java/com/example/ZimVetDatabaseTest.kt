@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -64,15 +65,54 @@ class ZimVetDatabaseTest {
             )
         )
 
+        val aiCaseId = caseLogDao.insertCase(
+            CaseLogEntity(
+                species = "GOAT",
+                animalLabel = "Doe #4",
+                symptomsEntered = "Mouth scabs",
+                additionalNotes = "",
+                primaryDiagnosis = "Orf (Contagious Ecthyma)",
+                confidenceLabel = "High Confidence",
+                urgency = "ROUTINE",
+                isNotifiable = false,
+                isAiDiagnosis = true,
+                clinicalReasoning = "Characteristic labial scabs.",
+                imageObservations = "Crusty lesions around lips",
+                treatmentSummary = "• Soft feed & antiseptic",
+                preventionSummary = "• Isolate affected kids",
+                localPhotoPath = null,
+                followUpNotes = ""
+            )
+        )
+
         var cases = caseLogDao.observeAllCases().first()
-        assertEquals(1, cases.size)
-        assertEquals("Heifer #12", cases.first().animalLabel)
+        assertEquals(2, cases.size)
+        val offlineCase = cases.first { it.id == insertedId }
+        val aiCase = cases.first { it.id == aiCaseId }
+        assertEquals("Heifer #12", offlineCase.animalLabel)
+        assertTrue(offlineCase.isPendingSync)
+        assertFalse(aiCase.isPendingSync)
 
         caseLogDao.updateFollowUpNotes(insertedId, "Dipped and gave Butalex 10ml IM")
+        caseLogDao.updateSyncStatus(insertedId, isPending = false)
         cases = caseLogDao.observeAllCases().first()
-        assertEquals("Dipped and gave Butalex 10ml IM", cases.first().followUpNotes)
+        val updatedOffline = cases.first { it.id == insertedId }
+        assertEquals("Dipped and gave Butalex 10ml IM", updatedOffline.followUpNotes)
+        assertFalse(updatedOffline.isPendingSync)
+
+        caseLogDao.updateCase(
+            updatedOffline.copy(
+                isAiDiagnosis = true,
+                confidenceLabel = "Vet AI Verified",
+                isPendingSync = false
+            )
+        )
+        cases = caseLogDao.observeAllCases().first()
+        assertTrue(cases.first { it.id == insertedId }.isAiDiagnosis)
+        assertEquals("Vet AI Verified", cases.first { it.id == insertedId }.confidenceLabel)
 
         caseLogDao.deleteCaseById(insertedId)
+        caseLogDao.deleteCaseById(aiCaseId)
         cases = caseLogDao.observeAllCases().first()
         assertTrue(cases.isEmpty())
     }

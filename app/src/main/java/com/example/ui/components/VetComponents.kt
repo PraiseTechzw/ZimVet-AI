@@ -45,12 +45,16 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +80,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.AnimalSpecies
@@ -119,7 +124,9 @@ fun Modifier.pressScaleEffect(
 @Composable
 fun ConnectivityStatusPill(
     isOnline: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cachedGuideCount: Int? = null,
+    pendingSyncCount: Int? = null
 ) {
     val accentColor by animateColorAsState(
         targetValue = if (isOnline) SafeEmerald else UrgentAmber,
@@ -184,8 +191,278 @@ fun ConnectivityStatusPill(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.onSurface else fgColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            if (cachedGuideCount != null && pendingSyncCount != null) {
+                Surface(
+                    color = accentColor.copy(alpha = 0.14f),
+                    contentColor = accentColor,
+                    shape = CircleShape
+                ) {
+                    Text(
+                        text = "${cachedGuideCount}DB · ${pendingSyncCount}P",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OfflineDatabaseStatusCard(
+    cachedDiseaseCount: Int,
+    pendingSyncCount: Int,
+    isOnline: Boolean,
+    isSyncingPending: Boolean,
+    onOpenGuide: () -> Unit,
+    onOpenPendingCases: () -> Unit,
+    onSyncPendingNow: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val darkTheme = isSystemInDarkTheme()
+    val statusAccent = when {
+        isSyncingPending -> MaterialTheme.colorScheme.primary
+        pendingSyncCount > 0 -> UrgentAmber
+        else -> SafeEmerald
+    }
+
+    LiquidGlassCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("offline_database_status_card"),
+        shape = RoundedCornerShape(24.dp),
+        tintColor = if (pendingSyncCount > 0) UrgentAmber else SafeEmerald,
+        rimAccentColor = statusAccent,
+        elevation = 6.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = statusAccent.copy(alpha = 0.16f),
+                        contentColor = statusAccent,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Storage,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = "Offline Rural Database",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (isOnline) {
+                                "Local cache active · Sync ready"
+                            } else {
+                                "Zero-signal storage · Safe offline"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Surface(
+                    color = statusAccent.copy(alpha = 0.16f),
+                    contentColor = statusAccent,
+                    shape = CircleShape
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(statusAccent)
+                        )
+                        Text(
+                            text = when {
+                                isSyncingPending -> "SYNCING"
+                                pendingSyncCount > 0 -> "$pendingSyncCount PENDING"
+                                else -> "READY"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (darkTheme) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.72f),
+                    border = BorderStroke(
+                        1.dp,
+                        Color.White.copy(alpha = if (darkTheme) 0.14f else 0.92f)
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable(onClick = onOpenGuide)
+                        .testTag("offline_db_cached_guides_tile")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MenuBook,
+                                contentDescription = null,
+                                tint = SafeEmerald,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Cached Guides",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = "$cachedDiseaseCount",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = SafeEmerald
+                        )
+                        Text(
+                            text = "Diseases stored offline",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                val pendingColor = if (pendingSyncCount > 0) UrgentAmber else SafeEmerald
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (darkTheme) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.72f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (pendingSyncCount > 0) {
+                            UrgentAmber.copy(alpha = 0.35f)
+                        } else {
+                            Color.White.copy(alpha = if (darkTheme) 0.14f else 0.92f)
+                        }
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable(onClick = onOpenPendingCases)
+                        .testTag("offline_db_pending_sync_tile")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (pendingSyncCount > 0) Icons.Rounded.Sync else Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = pendingColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Pending Sync",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = "$pendingSyncCount",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = pendingColor
+                        )
+                        Text(
+                            text = when {
+                                pendingSyncCount == 0 -> "All records synced"
+                                isOnline -> "Tap to review online"
+                                else -> "Queued on device"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            if (pendingSyncCount > 0 && isOnline) {
+                Button(
+                    onClick = onSyncPendingNow,
+                    enabled = !isSyncingPending,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("offline_db_sync_now_button")
+                ) {
+                    if (isSyncingPending) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Syncing Pending Records...")
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Sync,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Review $pendingSyncCount Pending Record(s) with Vet AI")
+                    }
+                }
+            }
         }
     }
 }
@@ -271,7 +548,8 @@ fun UrgencyAndNotifiableRow(
     urgency: UrgencyLevel,
     isNotifiable: Boolean,
     isFromAi: Boolean? = null,
-    isZoonotic: Boolean = false
+    isZoonotic: Boolean = false,
+    isPendingSync: Boolean = false
 ) {
     val (bg, fg) = when (urgency) {
         UrgencyLevel.EMERGENCY -> AlertCrimsonContainer to AlertOnCrimsonContainer
@@ -375,6 +653,31 @@ fun UrgencyAndNotifiableRow(
                     )
                     Text(
                         text = if (isFromAi) "VET AI" else "OFFLINE",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        if (isPendingSync) {
+            Surface(
+                color = UrgentAmberContainer,
+                contentColor = UrgentOnAmberContainer,
+                shape = MaterialTheme.shapes.small
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Sync,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = "PENDING SYNC",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold
                     )

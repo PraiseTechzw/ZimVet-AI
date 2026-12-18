@@ -84,7 +84,9 @@ fun PreventativeCareScreen(
     onGeneratePlan: (AnimalSpecies, String, String, String) -> Unit,
     modifier: Modifier = Modifier,
     bottomClearance: Dp = 96.dp,
-    onCopyPlan: (String) -> Unit = {}
+    onCopyPlan: (String) -> Unit = {},
+    cachedGuideCount: Int? = null,
+    pendingSyncCount: Int? = null
 ) {
     val haptics = LocalHapticFeedback.current
     var selectedSpecies by remember { mutableStateOf(AnimalSpecies.CATTLE) }
@@ -131,7 +133,11 @@ fun PreventativeCareScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                ConnectivityStatusPill(isOnline = isOnline)
+                ConnectivityStatusPill(
+                    isOnline = isOnline,
+                    cachedGuideCount = cachedGuideCount,
+                    pendingSyncCount = pendingSyncCount
+                )
             }
 
             item {
