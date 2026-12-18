@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">ZimVet AI</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_diagnose">Diagnose</string>
+    <string name="nav_guide">Guide</string>
+    <string name="nav_care">Care</string>
+    <string name="nav_cases">Cases</string>
+    <string name="online_status_ready">Online • Vet AI &amp; Photo Analysis Ready</string>
+    <string name="offline_status_active">Offline Rural Mode • Local Vet Engine Active</string>
+    <string name="cd_hero_banner">Zimbabwe savannah farmstead with cattle and goats</string>
+    <string name="cd_livestock_banner">Livestock veterinary care in rural Zimbabwe</string>
+    <string name="cd_pet_banner">Healthy Africanis dog and cat veterinary care</string>
+    <string name="cd_captured_photo">Selected animal photo for veterinary analysis</string>
+    <string name="dvs_emergency_banner">Suspected Anthrax, Foot-and-Mouth, Rabies, or Newcastle? Report immediately to your nearest Zimbabwe Department of Veterinary Services (DVS) office. Do NOT open suspected Anthrax carcasses.</string>
+</resources>

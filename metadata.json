@@ -1,0 +1,6 @@
+{
+  "name": "ZimVet AI",
+  "description": "AI veterinary assistant for Zimbabwe livestock and pets with photo diagnosis, treatment guidance, preventative care, and offline rural support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

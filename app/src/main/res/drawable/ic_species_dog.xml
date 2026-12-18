@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Dog sitting profile silhouette with distinct muzzle, ear, collar, and tail -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M15.2,4.0L13.7,6.2C12.9,6.2 12.2,6.5 11.7,7.0L8.4,11.4C7.0,12.2 6.0,13.6 5.6,15.2L3.5,14.2C2.9,15.4 3.4,16.9 4.7,17.4L6.2,18.0V20.2H8.4V17.4H12.5V20.2H14.7V13.8L16.5,11.5H19.4C20.2,11.5 20.9,10.8 20.9,10.0V8.8C20.9,8.3 20.6,7.9 20.1,7.7L17.9,6.8L17.1,4.4C16.8,3.6 15.7,3.4 15.2,4.0Z" />
+</vector>

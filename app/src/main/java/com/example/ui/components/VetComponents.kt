@@ -1,0 +1,659 @@
+package com.example.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BookmarkAdded
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.LocalHospital
+import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material.icons.rounded.ReportProblem
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.model.AnimalSpecies
+import com.example.data.model.DiagnosisResult
+import com.example.data.model.UrgencyLevel
+import com.example.ui.theme.AlertCrimson
+import com.example.ui.theme.AlertCrimsonContainer
+import com.example.ui.theme.AlertOnCrimsonContainer
+import com.example.ui.theme.SafeEmerald
+import com.example.ui.theme.SafeEmeraldContainer
+import com.example.ui.theme.SafeOnEmeraldContainer
+import com.example.ui.theme.UrgentAmber
+import com.example.ui.theme.UrgentAmberContainer
+import com.example.ui.theme.UrgentOnAmberContainer
+
+fun speciesIconRes(species: AnimalSpecies): Int = when (species) {
+    AnimalSpecies.CATTLE -> R.drawable.ic_species_cattle
+    AnimalSpecies.GOAT -> R.drawable.ic_species_goat
+    AnimalSpecies.SHEEP -> R.drawable.ic_species_sheep
+    AnimalSpecies.POULTRY -> R.drawable.ic_species_poultry
+    AnimalSpecies.PIG -> R.drawable.ic_species_pig
+    AnimalSpecies.DOG -> R.drawable.ic_species_dog
+    AnimalSpecies.CAT -> R.drawable.ic_species_cat
+}
+
+fun Modifier.pressScaleEffect(
+    interactionSource: MutableInteractionSource
+): Modifier = composed {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "press_scale"
+    )
+    this.scale(scale)
+}
+
+@Composable
+fun ConnectivityStatusPill(
+    isOnline: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val bgColor by animateColorAsState(
+        targetValue = if (isOnline) SafeEmeraldContainer else UrgentAmberContainer,
+        animationSpec = tween(300),
+        label = "status_bg"
+    )
+    val fgColor by animateColorAsState(
+        targetValue = if (isOnline) SafeOnEmeraldContainer else UrgentOnAmberContainer,
+        animationSpec = tween(300),
+        label = "status_fg"
+    )
+    val dotColor by animateColorAsState(
+        targetValue = if (isOnline) SafeEmerald else UrgentAmber,
+        animationSpec = tween(300),
+        label = "status_dot"
+    )
+
+    val pulseTransition = rememberInfiniteTransition(label = "status_pulse")
+    val pulseScale by pulseTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse_scale"
+    )
+
+    val icon = if (isOnline) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff
+    val text = if (isOnline) {
+        stringResource(R.string.online_status_ready)
+    } else {
+        stringResource(R.string.offline_status_active)
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("connectivity_status_pill"),
+        shape = MaterialTheme.shapes.medium,
+        color = bgColor,
+        contentColor = fgColor,
+        border = BorderStroke(1.dp, dotColor.copy(alpha = 0.25f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .graphicsLayer {
+                        scaleX = pulseScale
+                        scaleY = pulseScale
+                    }
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+fun SpeciesSelectorRow(
+    selected: AnimalSpecies,
+    onSelect: (AnimalSpecies) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = LocalHapticFeedback.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        AnimalSpecies.entries.forEach { species ->
+            val isSelected = species == selected
+            FilterChip(
+                selected = isSelected,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelect(species)
+                },
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("species_chip_${species.name.lowercase()}"),
+                label = {
+                    Text(
+                        text = species.label,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(id = speciesIconRes(species)),
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp)
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun UrgencyAndNotifiableRow(
+    urgency: UrgencyLevel,
+    isNotifiable: Boolean,
+    isFromAi: Boolean? = null
+) {
+    val (bg, fg) = when (urgency) {
+        UrgencyLevel.EMERGENCY -> AlertCrimsonContainer to AlertOnCrimsonContainer
+        UrgencyLevel.URGENT -> UrgentAmberContainer to UrgentOnAmberContainer
+        UrgencyLevel.ROUTINE -> SafeEmeraldContainer to SafeOnEmeraldContainer
+    }
+
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Surface(
+            color = bg,
+            contentColor = fg,
+            shape = MaterialTheme.shapes.small
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = if (urgency == UrgencyLevel.ROUTINE) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = urgency.label.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        if (isNotifiable) {
+            Surface(
+                color = AlertCrimson,
+                contentColor = Color.White,
+                shape = MaterialTheme.shapes.small
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ReportProblem,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "DVS NOTIFIABLE",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        if (isFromAi != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                shape = MaterialTheme.shapes.small
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isFromAi) Icons.Rounded.AutoAwesome else Icons.Rounded.CloudOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = if (isFromAi) "VET AI" else "OFFLINE",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DiagnosisResultCard(
+    result: DiagnosisResult,
+    isSaved: Boolean,
+    onSaveCase: () -> Unit,
+    onCopySummary: ((String) -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val haptics = LocalHapticFeedback.current
+    val clipboardManager = LocalClipboardManager.current
+
+    val headerAccent = when (result.urgency) {
+        UrgencyLevel.EMERGENCY -> AlertCrimsonContainer
+        UrgencyLevel.URGENT -> UrgentAmberContainer
+        UrgencyLevel.ROUTINE -> SafeEmeraldContainer
+    }
+    val headerContent = when (result.urgency) {
+        UrgencyLevel.EMERGENCY -> AlertOnCrimsonContainer
+        UrgencyLevel.URGENT -> UrgentOnAmberContainer
+        UrgencyLevel.ROUTINE -> SafeOnEmeraldContainer
+    }
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+            .testTag("diagnosis_result_card"),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (result.isNotifiableZimbabwe) AlertCrimson.copy(alpha = 0.55f)
+            else MaterialTheme.colorScheme.outlineVariant
+        )
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Surface(
+                color = headerAccent.copy(alpha = 0.55f),
+                contentColor = headerContent
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    UrgencyAndNotifiableRow(
+                        urgency = result.urgency,
+                        isNotifiable = result.isNotifiableZimbabwe,
+                        isFromAi = result.isFromAi
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = result.primaryDiagnosis,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = result.confidenceLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (result.isNotifiableZimbabwe) {
+                    Surface(
+                        color = AlertCrimsonContainer,
+                        contentColor = AlertOnCrimsonContainer,
+                        shape = MaterialTheme.shapes.medium
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ReportProblem,
+                                contentDescription = "Notifiable disease alert",
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Zimbabwe Statutory Alert: Isolate affected animals immediately, halt movement, and notify your local Department of Veterinary Services (DVS) office.",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = result.clinicalReasoning,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                if (result.imageObservations.isNotBlank() &&
+                    !result.imageObservations.equals("No photo provided", ignoreCase = true)
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = MaterialTheme.shapes.medium
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Visibility,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Visual Inspection",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = result.imageObservations,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (result.differentialDiagnoses.isNotEmpty()) {
+                    ResultBulletSection(
+                        title = "Other Possibilities to Rule Out",
+                        icon = Icons.Rounded.HealthAndSafety,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        items = result.differentialDiagnoses
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                ResultBulletSection(
+                    title = "Immediate First Aid & Isolation",
+                    icon = Icons.Rounded.LocalHospital,
+                    tint = UrgentAmber,
+                    items = result.immediateFirstAid
+                )
+
+                ResultBulletSection(
+                    title = "Treatment Recommendations",
+                    icon = Icons.Rounded.Medication,
+                    tint = MaterialTheme.colorScheme.primary,
+                    items = result.treatmentRecommendations
+                )
+
+                ResultBulletSection(
+                    title = "Preventative Care Tips",
+                    icon = Icons.Rounded.Shield,
+                    tint = SafeEmerald,
+                    items = result.preventativeTips
+                )
+
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    Text(
+                        text = "Vet Escalation & Dosage Safety: ${result.whenToContactVet} Always verify exact drug dosages and meat/milk withdrawal periods with a registered veterinary professional.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (isSaved) {
+                        OutlinedButton(
+                            onClick = {},
+                            enabled = false,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("saved_case_badge")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.BookmarkAdded,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Saved to Offline Field Log")
+                        }
+                    } else {
+                        val saveInteraction = remember { MutableInteractionSource() }
+                        Button(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onSaveCase()
+                            },
+                            interactionSource = saveInteraction,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .pressScaleEffect(saveInteraction)
+                                .testTag("save_case_button"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.BookmarkBorder,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Save Diagnosis to Field Log")
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val summary = buildShareableSummary(result)
+                            clipboardManager.setText(AnnotatedString(summary))
+                            onCopySummary?.invoke("Report copied — ready to share with a vet or DVS")
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("copy_diagnosis_summary_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Copy Summary for Vet / DVS")
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+    }
+}
+
+private fun buildShareableSummary(result: DiagnosisResult): String {
+    return buildString {
+        appendLine("ZimVet AI Triage Report")
+        appendLine("Condition: ${result.primaryDiagnosis} (${result.urgency.label})")
+        if (result.isNotifiableZimbabwe) {
+            appendLine("ALERT: Suspected Zimbabwe DVS Notifiable Disease")
+        }
+        appendLine("Assessment: ${result.clinicalReasoning}")
+        if (result.immediateFirstAid.isNotEmpty()) {
+            appendLine("Immediate Action: ${result.immediateFirstAid.joinToString("; ")}")
+        }
+        if (result.treatmentRecommendations.isNotEmpty()) {
+            appendLine("Treatment Guidance: ${result.treatmentRecommendations.joinToString("; ")}")
+        }
+        append("Escalation: ${result.whenToContactVet}")
+    }
+}
+
+@Composable
+private fun ResultBulletSection(
+    title: String,
+    icon: ImageVector,
+    tint: Color,
+    items: List<String>
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            items.forEach { item ->
+                Text(
+                    text = "• $item",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+        }
+    }
+}

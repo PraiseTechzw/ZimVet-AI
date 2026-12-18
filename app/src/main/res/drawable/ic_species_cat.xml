@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Cat head silhouette with pointed triangular ears, eyes, and nose -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M5.0,4.2L4.5,10.6C4.0,11.6 3.8,12.7 3.8,13.8C3.8,17.8 7.5,20.5 12.0,20.5C16.5,20.5 20.2,17.8 20.2,13.8C20.2,12.7 20.0,11.6 19.5,10.6L19.0,4.2L15.1,7.3C14.1,7.0 13.1,6.8 12.0,6.8C10.9,6.8 9.9,7.0 8.9,7.3L5.0,4.2ZM8.8,11.8A1.1,1.1 0 1,1 8.8,14.0A1.1,1.1 0 1,1 8.8,11.8ZM15.2,11.8A1.1,1.1 0 1,1 15.2,14.0A1.1,1.1 0 1,1 15.2,11.8ZM10.8,15.4H13.2L12.0,16.8L10.8,15.4Z" />
+</vector>
